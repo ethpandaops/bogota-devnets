@@ -4,12 +4,9 @@ network="devnet-2"
 domain="ethpandaops.io"
 srv="srv"
 prefix="bogota"
-# Node hostnames follow the inventory (devnet-0's nodes kept frames-devnet-0); the
-# kubernetes services moved to bogota-devnet-N, and ArgoCD still deploys them into
-# the frames-devnet-N namespace.
+# Node hostnames follow the inventory (devnet-0's nodes kept frames-devnet-0).
 node_network=$(awk -F= '/^ethereum_network_name=/{print $2}' ../ansible/inventories/$network/inventory.ini 2>/dev/null)
 node_network="${node_network:-$prefix-$network}"
-kube_namespace="frames-$network"
 sops_name=$(sops --decrypt ../ansible/inventories/$network/group_vars/all/all.sops.yaml | yq -r '.secret_nginx_shared_basic_auth.name')
 sops_password=$(sops --decrypt ../ansible/inventories/$network/group_vars/all/all.sops.yaml | yq -r '.secret_nginx_shared_basic_auth.password')
 sops_mnemonic=$(sops --decrypt ../ansible/inventories/$network/group_vars/all/all.sops.yaml | yq -r '.secret_genesis_mnemonic')
@@ -435,9 +432,6 @@ for arg in "${command[@]}"; do
       # Refresh the inventory web on the bootnode so it serves the new mapping.
       ( cd ../ansible && ansible-playbook -i "inventories/$network/inventory.ini" \
           --tags ethereum_inventory_web --limit bootnode playbook.yaml )
-
-      # Roll Dora so it re-pulls the updated validator-names inventory.
-      kubectl --context services -n "$kube_namespace" rollout restart deployment/dora
 
       # Commit ONLY the updated mapping to master. Passing the pathspec to
       # `git commit` makes a partial commit: it takes the working-tree content of
